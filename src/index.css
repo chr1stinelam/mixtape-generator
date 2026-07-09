@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #1d1815;
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(193, 80, 46, 0.08), transparent 40%),
+    radial-gradient(circle at 80% 80%, rgba(138, 154, 91, 0.08), transparent 40%);
+  min-height: 100vh;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #4a3f37;
+  border-radius: 999px;
+}
