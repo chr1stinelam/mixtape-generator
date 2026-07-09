@@ -1,108 +1,67 @@
-# Mixtape Generator
+# 🎧 Mixtape Generator
 
-Give it a few songs and why you like them — or just a vibe — and it generates a
-playlist styled like a mixtape, complete with a generated tape name and
-handwritten-style liner notes.
+An AI-powered playlist generator that turns a handful of songs (and *why* you
+like them) — or just a vibe, mood, or lyric fragment — into a curated
+playlist, styled like a mixtape: a generated tape name, handwritten-style
+liner notes, and a track-by-track "why this fits."
 
-- **Seed songs mode**: add one or more songs with a note on *why* you like each
-  one (the lyrics, the bassline, the vibe, etc). The model uses that reason to
-  decide what to match on.
-- **Vibe mode**: describe a mood/scene/lyric fragment in free text. Emotional
-  nuance is taken seriously — "breakup songs about hating my ex" and "breakup
-  songs where I still love them" produce very different playlists.
+**[Live Demo →](https://mixtape-generator-alpha.vercel.app/)**
+Please don't spam requests it charges my Claude API heh
 
-## Stack
+---
 
-- React (Vite) + Tailwind + Framer Motion on the frontend
-- Node/Express backend — all Claude API calls happen server-side only
-- Optional Spotify Web API (client-credentials flow) for album art, track links, and inline 30-second preview playback via Spotify's embed player
+## What it is
 
-## Setup
+Most "playlist generator" tools genre-match on keywords. This one is built to
+take emotional and sonic nuance seriously — "breakup songs about hating my
+ex" and "breakup songs where I still love them" are treated as genuinely
+different requests, not the same "breakup" tag with different adjectives.
 
-1. Install dependencies:
+There are two ways to generate a mixtape:
 
-   ```bash
-   npm install
-   ```
+- **Seed songs mode** — add one or more songs, each with a note on *why* you
+  like it (the lyrics, the bassline, the overall vibe, a specific artist
+  quality). The model uses that stated reason to decide what to actually
+  match on — if you say "the bassline," it prioritizes sonic/rhythmic
+  similarity over lyrical theme.
+- **Vibe mode** — free-text description of a mood, scene, or feeling, no
+  seed songs required.
 
-2. Copy the example env file and add your own key:
+The result is presented as a mixtape: a generated title (like a handwritten
+cassette label), a tracklist with liner-note-style reasoning per song, and —
+when Spotify is configured — real album art and inline 30-second preview
+playback per track via Spotify's official embed player.
 
-   ```bash
-   cp .env.example .env
-   ```
+## Why I built this
 
-   Then open `.env` and set:
+I wanted to explore whether an LLM could genuinely interpret *why* someone
+likes a song — not just its genre or era — and use that as a steerable axis
+for recommendation, rather than treating "music taste" as a single flattened
+signal. It ended up being a good exercise in prompt design for nuance
+(getting the model to actually differentiate emotionally adjacent requests),
+secure API architecture (keeping both the Anthropic key and Spotify secret
+fully server-side), and graceful degradation (the core experience works with
+zero external integrations, and gets progressively richer as Spotify is
+added).
 
-   ```
-   ANTHROPIC_API_KEY=sk-ant-...your real key...
-   ```
+## Tech Stack
 
-   `ANTHROPIC_MODEL` and `API_PORT` already have sensible defaults. Spotify
-   variables are optional — leave them as placeholders and the app will run
-   fine without album art or inline preview playback.
+- **React (Vite) + Tailwind + Framer Motion** — frontend UI and the
+  cassette-recording / J-card reveal animations
+- **Node/Express** — backend API layer; all Claude API calls happen
+  server-side only, the key is never exposed to the client
+- **Claude API** — interprets the seed songs/reasons or vibe description and
+  generates the tracklist, mixtape title, and per-track liner notes as
+  structured JSON
+- **Spotify Web API (client-credentials flow, optional)** — server-side
+  track lookup for album art, Spotify links, and inline preview playback via
+  Spotify's official oEmbed player. This flow requires no user login and no
+  Premium account, since it's app-level auth only, not user OAuth
+- **Vercel serverless deployment** — same Express app runs locally and as a
+  single serverless function in production, so routing logic lives in one
+  place
 
-3. Run the app in dev mode (starts the Vite frontend on `:5173` and the
-   Express backend on `:3001`, proxied together):
-
-   ```bash
-   npm run dev
-   ```
-
-   Open http://localhost:5173.
-
-`.env` is gitignored — never commit it. `.env.example` is the checked-in
-placeholder so the repo stays self-documenting.
-
-### Optional: Spotify album art + inline preview playback
-
-Register a free app at the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-to get a Client ID and Secret (the default **Development Mode** is sufficient
-— this only uses the client-credentials/app-auth flow for search, not user
-login, so it isn't subject to the 5-user development-mode allowlist and
-doesn't require Spotify Premium for anyone using the app). Then set:
-
-```
-SPOTIFY_CLIENT_ID=...
-SPOTIFY_CLIENT_SECRET=...
-```
-
-With these set, the server looks up each generated track by title + artist
-via the Spotify Search API, and only accepts a match if the title and artist
-both plausibly match the search result (to avoid wrong-song mismatches). A
-confident match unlocks:
-- real album art and a "listen on Spotify" link per track
-- a small ▶ button per track that expands an inline Spotify embed player
-  (official oEmbed iframe, no login/Premium required to hear the preview)
-
-Tracks that can't be confidently matched just show a "not available to
-preview" label and stay in the list — nothing breaks. If Spotify isn't
-configured at all, the tracklist renders fully without any of this, exactly
-as before.
-
-The Spotify client secret is only ever read in `server/lib/spotify.js` and
-used server-side to mint a client-credentials token — the browser never sees
-it, and no Spotify OAuth/login flow is involved anywhere in the app.
-
-## Deploying to Vercel
-
-This repo is set up to deploy as a static frontend (`dist/`) plus a single
-serverless function (`api/index.js`) that wraps the same Express app used in
-local dev — so the routing logic only exists in one place
-(`server/app.js`).
-
-1. Push the repo to GitHub and import it in Vercel, or run `vercel` from the
-   project root.
-2. In **Project Settings → Environment Variables**, add the same variables
-   from your `.env`:
-   - `ANTHROPIC_API_KEY`
-   - `ANTHROPIC_MODEL` (optional, defaults to `claude-sonnet-4-6`)
-   - `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` (optional)
-3. Redeploy after adding env vars so the serverless function picks them up.
-
-`vercel.json` handles routing `/api/*` to the serverless function and
-everything else to the built frontend.
-
-## Project structure
+## Project Structure
 
 ```
 src/            React frontend (Vite)
@@ -115,3 +74,66 @@ server/
   lib/          Anthropic + Spotify integration, kept server-side only
 api/index.js    Vercel serverless entrypoint, re-exports server/app.js
 ```
+
+## Getting Started
+
+```bash
+npm install
+cp .env.example .env
+# add your ANTHROPIC_API_KEY to .env
+npm run dev
+```
+
+Open `http://localhost:5173`. `ANTHROPIC_MODEL` and `API_PORT` already have
+sensible defaults. Spotify variables are optional — the app runs fine without
+them, just without album art or inline preview playback.
+
+### Optional: Spotify album art + inline preview playback
+
+Register a free app at the
+[Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
+(default Development Mode is sufficient — this only uses the
+client-credentials/app-auth flow for search, not user login, so it isn't
+subject to any user allowlist and doesn't require Spotify Premium for anyone
+using the app). Then set:
+
+```
+SPOTIFY_CLIENT_ID=...
+SPOTIFY_CLIENT_SECRET=...
+```
+
+The server looks up each generated track by title + artist and only accepts
+a match if both plausibly match the search result, to avoid wrong-song
+mismatches. A confident match unlocks real album art, a "listen on Spotify"
+link, and an inline ▶ preview player per track (official oEmbed iframe — no
+login or Premium required to hear it). Unmatched tracks show a "not
+available to preview" label and stay in the list; nothing breaks.
+
+The Spotify client secret is only ever read server-side
+(`server/lib/spotify.js`) to mint a client-credentials token — the browser
+never sees it, and no OAuth/login flow is involved anywhere in the app.
+
+## Deploying to Vercel
+
+1. Push the repo to GitHub and import it in Vercel, or run `vercel` from the
+   project root.
+2. In **Project Settings → Environment Variables**, add:
+   - `ANTHROPIC_API_KEY`
+   - `ANTHROPIC_MODEL` (optional, defaults to `claude-sonnet-4-6`)
+   - `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` (optional)
+3. Redeploy after adding env vars so the serverless function picks them up.
+
+`vercel.json` routes `/api/*` to the serverless function and everything else
+to the built frontend.
+
+## Skills & Concepts Demonstrated
+
+`Prompt Engineering` `LLM-Backed Product Design` `API Integration (Anthropic + Spotify)` `Secure Server-Side Secret Handling` `Serverless Architecture` `Graceful Degradation / Progressive Enhancement` `React` `Framer Motion / Animation Design` `Structured Output Parsing (JSON)` `Product Thinking`
+
+## Future Improvements
+
+- Save mixtapes to a real Spotify playlist (requires user OAuth login —
+  scoped as a personal-use feature given Spotify's 2026 developer policy
+  changes, which limit Development Mode apps to 5 authorized users)
+- Shareable mixtape links
+- A "swap this track" option per song if a match feels off
